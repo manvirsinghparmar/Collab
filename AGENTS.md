@@ -5,6 +5,8 @@
 Collab is a Java browser test automation framework for the public OrangeHRM demo.
 It uses Selenium WebDriver, TestNG, Hamcrest and the Page Object Model.
 The repository contains automation code, not the OrangeHRM application.
+It also contains REST Assured API tests for a separate application, the public
+Restful Booker sandbox (`https://restful-booker.herokuapp.com`).
 
 - Target Java 11. Use `pom.xml` for dependency versions and build configuration.
 - Use current source code and `testng.xml` to verify behavior and suite selection.
@@ -20,10 +22,13 @@ The repository contains automation code, not the OrangeHRM application.
 | `pom.xml` / `testng.xml` | Maven build and sequential suite selection |
 | `testng-pr.xml` / `testng-pr-parallel.xml` | Sequential and parallel variants of the four PR smoke scenarios |
 | `testng-regression.xml` | Explicit unattended regression selection with two workers |
+| `testng-api.xml` | Restful Booker API suite (no browser); not run in CI yet |
 | `.github/workflows/` / `docs/ci.md` | GitHub Actions triggers, runtime and regression coverage |
 | `src/main/java/basePackage/base/BaseTest.java` | Browser initialization, configuration, driver access and shutdown |
+| `src/main/java/basePackage/base/BaseApiTest.java` | API test base: shared listeners and `ApiConfig`; no browser |
 | `src/main/java/pages/` | Page objects, locators and browser interactions |
-| `src/main/java/config/` | Immutable application configuration |
+| `src/main/java/config/` | Immutable configuration: `ConfigReader` (UI), `ApiConfig` (API), shared lookup/validation in `ConfigResolver` |
+| `src/main/java/api/` | REST Assured `specs` (request setup), `filters` (logging), `clients` (endpoints), `models` (JSON bodies) |
 | `src/main/java/env/` | Environment enum and environment name validation in `EnvManagerUtil` |
 | `src/main/java/browser/` | Browser enum, selection, options and driver creation |
 | `src/main/java/platform/` | Local operating-system detection |
@@ -32,6 +37,8 @@ The repository contains automation code, not the OrangeHRM application.
 | `src/main/java/hamcrestAssertion/` | Hamcrest soft assertion collector |
 | `src/main/resources/config.properties` | Default URLs and public demo credentials |
 | `src/test/java/basePackage/testPages/` | TestNG scenarios and assertions |
+| `src/test/java/basePackage/apiTests/` | API scenarios and assertions |
+| `src/test/java/basePackage/support/` | Test-data fixtures with owned-record cleanup |
 | `target/` | Generated Maven output, reports, logs and screenshots; ignored by Git |
 
 ## Coding and test conventions
@@ -61,6 +68,23 @@ The repository contains automation code, not the OrangeHRM application.
 - Keep Java compatibility at release 11. Avoid unrelated dependency upgrades,
   package changes and cleanup.
 
+API tests:
+
+- API tests extend `basePackage.base.BaseApiTest` and use package
+  `basePackage.apiTests`. They do not use `BaseTest`, page objects or `SelUtils`.
+- Build every request from `ApiSpecs.request()` (base URL, exact
+  `Accept: application/json`, timeouts, `ApiLoggingFilter`). Do not set
+  `RestAssured` static globals; class-level parallelism depends on that.
+- Endpoint classes in `api/clients` send requests and return `Response`;
+  assertions stay in tests. Hard-assert the status code, then compare fields
+  with `hmAssert`. Model classes in `api/models` use Lombok and Jackson.
+- Get a token per test with `AuthApi.token()` and send it as the `token` cookie.
+  Restful Booker returns HTTP 200 for bad credentials, so judge login by the token.
+- Each test creates its own booking through `BookingFixture`; `close()` deletes it
+  only while its names still match. Never rely on fixed booking ids.
+- `ApiLoggingFilter` logs requests/responses at INFO and bodies at DEBUG, masking
+  passwords, tokens, cookies and `Authorization`.
+
 ## Runtime configuration
 
 - `ConfigReader` loads an immutable configuration snapshot from the classpath.
@@ -83,6 +107,8 @@ The repository contains automation code, not the OrangeHRM application.
   `env.Environment` enum, or access `config.environment()`. These report the
   configured environment rather than detecting it from the browser's current URL.
   `env.EnvManagerUtil` validates environment names separately from configuration loading.
+- API settings: `api.base.url.dev|stage|prod` (selected by the same `app.env`),
+  `api.username` and `api.password`, with the same precedence and validation.
 - Browser selection is independent: `-Dbrowser`, then `BROWSER`, then Chrome.
   Supported names are CHROME, FIREFOX, EDGE and SAFARI; names are case-insensitive.
 - Use `BrowserUtil` for driver creation and `PlatformUtil` for local OS checks.
@@ -115,6 +141,9 @@ mvn test
 # Select a browser and a single test explicitly.
 mvn "-Dbrowser=EDGE" "-Dtest=basePackage.testPages.LoginPageTest#validateUserIsAbleToLoginWithValidCredentials" test
 
+# Run the Restful Booker API suite (no browser; creates and deletes its own bookings).
+mvn "-Dtestng.suite=testng-api.xml" test
+
 # Select STAGE after supplying app.base.url.stage (or APP_BASE_URL_STAGE).
 mvn "-Dapp.env=STAGE" "-Dtest=basePackage.testPages.LoginPageTest#validateUserIsAbleToLoginWithValidCredentials" test
 ```
@@ -132,7 +161,7 @@ in `docs/ci.md`. Both workflows support manual dispatch. Manual regression runs
 bypass the alternate-day gate, use the selected ref and require a TestNG worker count.
 
 Tests inherit `CustomExecutionListener` and `EventReportListener` through
-`BaseTest`'s `@Listeners`; do not also register them in `testng.xml`.
+`BaseTest`'s or `BaseApiTest`'s `@Listeners`; do not also register them in `testng.xml`.
 `CustomExecutionListener` owns lifecycle logging and failure screenshots.
 `EventReportListener` extends `TestListenerAdapter` and writes an Extent Spark
 HTML report once execution finishes, including failed/skipped configuration
