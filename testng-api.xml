@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
+<!-- Restful Booker API tests (from the Postman collection). No browser needed. -->
+<suite name="Collab API suite" parallel="none">
+    <test name="Restful Booker API">
+        <classes>
+            <class name="basePackage.apiTests.AuthApiTest"/>
+            <class name="basePackage.apiTests.BookingApiTest"/>
+        </classes>
+    </test>
+</suite>
