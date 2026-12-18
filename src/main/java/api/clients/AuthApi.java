@@ -6,6 +6,8 @@ import api.specs.ApiSpecs;
 import config.ApiConfig;
 import io.restassured.response.Response;
 
+import java.util.Objects;
+
 import static io.restassured.RestAssured.given;
 
 /** Restful Booker authentication: POST /auth. */
@@ -13,8 +15,19 @@ public class AuthApi {
 
     private static final String AUTH = "/auth";
 
+    private final String baseUrl;
+
+    public AuthApi() {
+        this(ApiConfig.getInstance().baseUrl());
+    }
+
+    /** Targets a specific server, such as a per-test WireMock instance. */
+    public AuthApi(String baseUrl) {
+        this.baseUrl = Objects.requireNonNull(baseUrl, "baseUrl");
+    }
+
     public Response createToken(AuthRequest credentials) {
-        return given().spec(ApiSpecs.request())
+        return given().spec(ApiSpecs.request(baseUrl))
                 .body(credentials)
                 .when()
                 .post(AUTH);

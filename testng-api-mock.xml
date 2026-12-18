@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
+<!-- Local WireMock tests only: no browser or requests to Restful Booker. -->
+<suite name="Collab mocked API suite" parallel="none">
+    <test name="Restful Booker client with WireMock">
+        <classes>
+            <class name="basePackage.apiTests.BookingApiMockTest"/>
+        </classes>
+    </test>
+</suite>
