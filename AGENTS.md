@@ -23,6 +23,7 @@ Restful Booker sandbox (`https://restful-booker.herokuapp.com`).
 | `testng-pr.xml` / `testng-pr-parallel.xml` | Sequential and parallel variants of the four PR smoke scenarios |
 | `testng-regression.xml` | Explicit unattended regression selection with two workers |
 | `testng-api.xml` | Restful Booker API suite (no browser); not run in CI yet |
+| `testng-api-mock.xml` / `docs/api-mocking.md` | Local WireMock client tests and mocking setup (no browser or live API calls) |
 | `.github/workflows/` / `docs/ci.md` | GitHub Actions triggers, runtime and regression coverage |
 | `src/main/java/basePackage/base/BaseTest.java` | Browser initialization, configuration, driver access and shutdown |
 | `src/main/java/basePackage/base/BaseApiTest.java` | API test base: shared listeners and `ApiConfig`; no browser |
@@ -72,7 +73,7 @@ API tests:
 
 - API tests extend `basePackage.base.BaseApiTest` and use package
   `basePackage.apiTests`. They do not use `BaseTest`, page objects or `SelUtils`.
-- Build every request from `ApiSpecs.request()` (base URL, exact
+- Build every request from `ApiSpecs.request()` or `ApiSpecs.request(baseUrl)` (base URL, exact
   `Accept: application/json`, timeouts, `ApiLoggingFilter`). Do not set
   `RestAssured` static globals; class-level parallelism depends on that.
 - Endpoint classes in `api/clients` send requests and return `Response`;
@@ -84,6 +85,14 @@ API tests:
   only while its names still match. Never rely on fixed booking ids.
 - `ApiLoggingFilter` logs requests/responses at INFO and bodies at DEBUG, masking
   passwords, tokens, cookies and `Authorization`.
+- Mocked API tests extend test-scoped `basePackage.support.BaseMockApiTest`, which
+  starts a fresh WireMock server on a dynamic port per method and always stops it.
+  Pass `wireMock.baseUrl()` to `BookingApi`/`AuthApi`; default constructors still
+  use `ApiConfig`. Do not change JVM properties or static REST Assured/WireMock
+  client configuration to route requests. Use class-level parallelism only.
+- Stubbed records may use local fixed ids and need no `BookingFixture` or live
+  cleanup. Response files live under `src/test/resources/wiremock/__files/`.
+  Keep mock tests in `testng-api-mock.xml`, separate from the live API suite.
 
 ## Runtime configuration
 
@@ -143,6 +152,9 @@ mvn "-Dbrowser=EDGE" "-Dtest=basePackage.testPages.LoginPageTest#validateUserIsA
 
 # Run the Restful Booker API suite (no browser; creates and deletes its own bookings).
 mvn "-Dtestng.suite=testng-api.xml" test
+
+# Run local WireMock client tests (no browser or live API calls).
+mvn "-Dtestng.suite=testng-api-mock.xml" test
 
 # Select STAGE after supplying app.base.url.stage (or APP_BASE_URL_STAGE).
 mvn "-Dapp.env=STAGE" "-Dtest=basePackage.testPages.LoginPageTest#validateUserIsAbleToLoginWithValidCredentials" test

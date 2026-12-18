@@ -21,8 +21,13 @@ public final class ApiSpecs {
     }
 
     public static RequestSpecification request() {
+        return request(ApiConfig.getInstance().baseUrl());
+    }
+
+    /** Uses an explicit destination without changing shared configuration. */
+    public static RequestSpecification request(String baseUrl) {
         return new RequestSpecBuilder()
-                .setBaseUri(ApiConfig.getInstance().baseUrl())
+                .setBaseUri(baseUrl)
                 .setContentType(ContentType.JSON)
                 // Exactly application/json: ContentType.JSON sends a list of JSON types,
                 // which Restful Booker rejects on POST /booking with 418 I'm a teapot.

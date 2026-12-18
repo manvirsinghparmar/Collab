@@ -27,6 +27,7 @@
         <kotlin.version>2.3.20</kotlin.version>
         <rest-assured.version>5.5.7</rest-assured.version>
         <jackson.version>2.17.2</jackson.version>
+        <wiremock.version>3.13.3</wiremock.version>
     </properties>
 
     <dependencies>
@@ -115,6 +116,14 @@
             <groupId>com.fasterxml.jackson.core</groupId>
             <artifactId>jackson-databind</artifactId>
             <version>${jackson.version}</version>
+        </dependency>
+
+        <!-- Embedded mock HTTP server; shaded dependencies avoid runtime conflicts. -->
+        <dependency>
+            <groupId>org.wiremock</groupId>
+            <artifactId>wiremock-standalone</artifactId>
+            <version>${wiremock.version}</version>
+            <scope>test</scope>
         </dependency>
 
     </dependencies>
